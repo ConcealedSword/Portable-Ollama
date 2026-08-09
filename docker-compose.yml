@@ -1,0 +1,33 @@
+# Portable Ollama - base compose file (CPU-only, works everywhere).
+# GPU acceleration is layered on top via docker-compose.gpu.yml (see launch scripts).
+services:
+  ollama:
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
+    container_name: ${OLLAMA_CONTAINER_NAME:-portable-ollama}
+    restart: unless-stopped
+    ports:
+      # Host port defaults to 11500, not Ollama's usual 11434, to avoid
+      # colliding with a native Ollama.exe install (see .env for why).
+      - "${OLLAMA_PORT:-11500}:11434"
+    volumes:
+      # Everything Ollama stores (models, manifests, blobs) lives on the
+      # portable drive, not inside the Docker VM/host - this is what makes
+      # pulled models travel with the drive instead of re-downloading.
+      - ${OLLAMA_MODELS_DIR:-./models}:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-24h}
+      - OLLAMA_HOST=0.0.0.0
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging:
+      # Docker's own internal copy of container output (separate from the
+      # exported logs/ollama.log on the drive) - bounded so it can't grow
+      # forever across a long-lived container.
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"

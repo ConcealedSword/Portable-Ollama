@@ -1,0 +1,10 @@
+# Model weights are large (GBs) and personal - never commit them.
+models/*
+!models/.gitkeep
+
+# Ollama container's raw stdout/stderr - ephemeral runtime output, not content.
+logs/*
+!logs/.gitkeep
+
+# documents/logs/project_log.md is a human-written changelog, not runtime
+# noise - it stays tracked in git (matches Job Search Engine's convention).
