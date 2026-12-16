@@ -29,3 +29,17 @@
 **Not yet done / left for later:**
 * AMD ROCm path is documented but not automated.
 * If more projects connect to this portable Ollama in the future and any of them also assumes port 11434 by default, they'll need the same `host.docker.internal:11500` treatment — check each project's `ollama_host`/equivalent config rather than assuming the default.
+
+## v0.3 — Model list tracked as a document + auto-sync on startup (2026-08-21 SGT)
+
+**What:**
+1. Added `documents/current_models.md` as the source of truth for "which models should be installed." Seeded with the 5 models already pulled into `models/`: `llama3.2`, `qwen2.5`, `mistral:7b`, `codestral:22b`, `nomic-embed-text:v1.5`.
+2. `launch.sh` and `launch.bat` now sync against this file on every startup — any model listed but not found in `ollama list` inside the container is auto-pulled, and the pull is logged to `documents/logs/project_log.md`.
+3. Menu option `[1] Pull a model` now appends the pulled model to `current_models.md`; option `[4] Remove a model` now removes it from the file — the document stays in sync with actual installed state without manual editing.
+4. `DEFAULT_MODEL` in `.env` is now only used to seed `current_models.md` the very first time it doesn't exist; it no longer gates on whether `models/models/blobs` is empty.
+5. Added `scripts/manage_models.ps1` — a small PowerShell helper `launch.bat` calls for the `init`/`add`/`remove`/`sync` operations, since batch has no native list-parsing. `launch.sh` implements the same four operations natively in bash (no new dependency for macOS/Linux).
+
+**Why:** User wants the model list documented and self-healing — if this drive is moved to a new machine, or a model blob under `models/` is deleted by hand, running the launcher again should restore everything that's supposed to be there, without remembering which models to re-pull.
+
+**Not yet done / left for later:**
+* AMD ROCm path is documented but not automated.

@@ -1,5 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
+set "JARVIS_HEADLESS="
+if /i "%~1"=="--headless" set "JARVIS_HEADLESS=1"
 
 REM ============================================================================
 REM  Portable Ollama - Stop (Windows)
@@ -19,7 +21,7 @@ set "LOG_FILE=%LOG_DIR%\project_log.md"
 where docker >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Docker was not found on this computer.
-    pause
+    if not defined JARVIS_HEADLESS pause
     exit /b 1
 )
 
@@ -28,14 +30,14 @@ echo Stopping portable Ollama ...
 docker compose -f docker-compose.yml down
 if errorlevel 1 (
     echo [ERROR] docker compose down failed. See output above.
-    pause
+    if not defined JARVIS_HEADLESS pause
     exit /b 1
 )
 
 call :log "Container stopped (via stop.bat)"
 echo.
 echo [OK] Portable Ollama stopped. Models on disk are untouched.
-pause
+if not defined JARVIS_HEADLESS pause
 exit /b 0
 
 :log

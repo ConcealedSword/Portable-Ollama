@@ -44,8 +44,10 @@ chmod +x launch.sh
 2. Detects an NVIDIA GPU (`nvidia-smi`) and layers `docker-compose.gpu.yml` on top of the base compose file if found; otherwise runs CPU-only.
 3. `docker compose up -d` — starts (or resumes) the `portable-ollama` container.
 4. Waits for the API to respond on `http://localhost:11500`.
-5. Auto-pulls `DEFAULT_MODEL` from `.env` the very first time (skipped if models already exist).
+5. Syncs models against [`documents/current_models.md`](documents/current_models.md) — auto-pulls any model listed there that isn't installed yet. On the very first run (no models file yet), the file is seeded from `DEFAULT_MODEL` in `.env`.
 6. Drops you into a menu: pull/list/chat/remove models, restart, view logs, stop.
+
+**Keeping `current_models.md` in sync:** pulling a model via option `[1]` or removing one via option `[4]` automatically adds/removes it from `documents/current_models.md`. You normally never need to edit that file by hand — it exists so that moving this folder to a new machine, or restoring a deleted model blob, is just "run the launcher again."
 
 The container is left running when you exit the menu — stop it explicitly with option `[7]`, or run `stop.bat` / `stop.sh` directly from a terminal (no menu, no prompts) when you're done.
 
@@ -80,10 +82,13 @@ Local Ollama/
 ├── docker-compose.yml           # Base service definition (CPU)
 ├── docker-compose.gpu.yml       # GPU override, merged in when NVIDIA GPU detected
 ├── .env                         # Port, model dir, default model, container name
+├── scripts/
+│   └── manage_models.ps1        # Windows helper: reads/writes current_models.md, runs sync pulls
 ├── models/                      # Bind-mounted Ollama data dir (weights, manifests) - portable
 ├── logs/                        # Ollama container's own stdout/stderr (see below)
 │   └── ollama.log
 └── documents/                   # Project documentation (see below)
+    ├── current_models.md        # Source of truth for "what models should be installed"
     └── logs/project_log.md      # Launcher's own action log (start/stop/pull events, SGT)
 ```
 
@@ -125,7 +130,7 @@ and pass through the render/kfd devices manually by adding to `docker-compose.ym
 | `OLLAMA_KEEP_ALIVE` | `24h` | How long a model stays loaded in memory when idle |
 | `OLLAMA_IMAGE_TAG` | `latest` | Docker image tag (`latest`, `rocm`, or a pinned version) |
 | `OLLAMA_CONTAINER_NAME` | `portable-ollama` | Container name used by the launcher's exec/logs/stop commands |
-| `DEFAULT_MODEL` | `llama3.2` | Auto-pulled on first run if `models/` is empty; leave blank to skip |
+| `DEFAULT_MODEL` | `llama3.2` | Only used to seed `documents/current_models.md` the very first time that file doesn't exist yet; leave blank to skip. After that, edit `current_models.md` (or use the pull/remove menu options) to control what's installed |
 
 ## Moving to a new computer
 

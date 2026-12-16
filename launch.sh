@@ -19,11 +19,75 @@ cd "$PORTABLE_ROOT"
 LOG_DIR="$PORTABLE_ROOT/documents/logs"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/project_log.md"
+MODELS_FILE="$PORTABLE_ROOT/documents/current_models.md"
 
 log() {
     local ts
     ts=$(TZ=Asia/Singapore date "+%Y-%m-%d %H:%M:%S")
     echo "- ${ts} SGT - $1" >> "$LOG_FILE"
+}
+
+# ---------------------------------------------------------------------------
+# documents/current_models.md is the source of truth for "what models should
+# be installed". These helpers keep it in sync with the launcher's pull/remove
+# actions, and let startup auto-install anything listed but missing.
+# ---------------------------------------------------------------------------
+init_models_file() {
+    if [ ! -f "$MODELS_FILE" ]; then
+        {
+            echo "# Current Models"
+            echo ""
+            echo "This file tracks which Ollama models should be installed in this portable instance."
+            echo "Whenever a model is pulled or removed via the launcher (option [1]/[4] in the menu),"
+            echo "this list is updated automatically -- you should not need to edit it by hand."
+            echo ""
+            echo "On every startup, the launcher reads this list and automatically pulls any model that"
+            echo "is listed here but not yet present in \`models/\`. This means the list is the source of"
+            echo "truth for \"what should be installed\" -- if you move this folder to a new machine (or"
+            echo "someone deletes a blob in \`models/\` by hand), running the launcher again will restore"
+            echo "everything listed below."
+            echo ""
+            echo "## Installed Models"
+            echo ""
+            [ -n "$DEFAULT_MODEL" ] && echo "- $DEFAULT_MODEL"
+        } > "$MODELS_FILE"
+    fi
+}
+
+add_model_to_file() {
+    local model="$1"
+    [ -f "$MODELS_FILE" ] || init_models_file
+    grep -Fxq "- $model" "$MODELS_FILE" && return
+    echo "- $model" >> "$MODELS_FILE"
+}
+
+remove_model_from_file() {
+    local model="$1"
+    [ -f "$MODELS_FILE" ] || return
+    grep -Fxv "- $model" "$MODELS_FILE" > "$MODELS_FILE.tmp" && mv "$MODELS_FILE.tmp" "$MODELS_FILE"
+}
+
+sync_models() {
+    [ -f "$MODELS_FILE" ] || return
+    local installed model found name
+    installed=$(docker exec "$OLLAMA_CONTAINER_NAME" ollama list 2>/dev/null | awk 'NR>1 {print $1}')
+    while IFS= read -r rawline; do
+        model="${rawline#- }"
+        [ -z "$model" ] && continue
+        found=0
+        for name in $installed; do
+            if [ "$name" = "$model" ] || [ "$name" = "${model}:latest" ]; then
+                found=1
+                break
+            fi
+        done
+        if [ "$found" = "0" ]; then
+            echo -e "${CYAN}Installing missing model from documents/current_models.md: ${model} ...${RESET}"
+            if docker exec "$OLLAMA_CONTAINER_NAME" ollama pull "$model"; then
+                log "Auto-installed missing model $model (per documents/current_models.md)"
+            fi
+        fi
+    done < <(grep '^- ' "$MODELS_FILE")
 }
 
 # Load .env for display purposes (docker compose reads it directly too)
@@ -92,12 +156,11 @@ else
     log "Ollama did not respond within 30s"
 fi
 
-# Auto-pull default model on first run if the models folder is empty
-if [ -n "$DEFAULT_MODEL" ] && [ ! -d "$PORTABLE_ROOT/models/models/blobs" ]; then
-    echo -e "${CYAN}No models found yet. Pulling default model \"${DEFAULT_MODEL}\" ...${RESET}"
-    docker exec "$OLLAMA_CONTAINER_NAME" ollama pull "$DEFAULT_MODEL"
-    log "Auto-pulled default model ${DEFAULT_MODEL}"
-fi
+# Auto-install any model listed in documents/current_models.md but not yet
+# present (first run seeds the file from DEFAULT_MODEL if it doesn't exist).
+init_models_file
+echo -e "${CYAN}Checking documents/current_models.md for missing models ...${RESET}"
+sync_models
 
 show_menu() {
     echo ""
@@ -138,7 +201,10 @@ show_menu() {
 
 menu_pull() {
     read -r -p "Model to pull (e.g. llama3.2, qwen2.5, mistral): " model
-    [ -n "$model" ] && docker exec "$OLLAMA_CONTAINER_NAME" ollama pull "$model" && log "Pulled model $model"
+    if [ -n "$model" ] && docker exec "$OLLAMA_CONTAINER_NAME" ollama pull "$model"; then
+        log "Pulled model $model"
+        add_model_to_file "$model"
+    fi
     show_menu
 }
 menu_list() {
@@ -152,7 +218,10 @@ menu_chat() {
 }
 menu_remove() {
     read -r -p "Model to remove: " model
-    [ -n "$model" ] && docker exec "$OLLAMA_CONTAINER_NAME" ollama rm "$model" && log "Removed model $model"
+    if [ -n "$model" ] && docker exec "$OLLAMA_CONTAINER_NAME" ollama rm "$model"; then
+        log "Removed model $model"
+        remove_model_from_file "$model"
+    fi
     show_menu
 }
 menu_restart() {

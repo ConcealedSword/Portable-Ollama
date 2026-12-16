@@ -1,5 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
+set "JARVIS_HEADLESS="
+if /i "%~1"=="--headless" set "JARVIS_HEADLESS=1"
 
 REM ============================================================================
 REM  Portable Ollama - Docker Launcher (Windows)
@@ -19,6 +21,8 @@ cd /d "%PORTABLE_ROOT%"
 set "LOG_DIR=%PORTABLE_ROOT%\documents\logs"
 if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 set "LOG_FILE=%LOG_DIR%\project_log.md"
+set "MODELS_FILE=%PORTABLE_ROOT%\documents\current_models.md"
+set "MODELS_SCRIPT=%PORTABLE_ROOT%\scripts\manage_models.ps1"
 
 REM ---------------------------------------------------------------------------
 REM Load .env defaults (only used for display; docker compose reads .env itself)
@@ -66,7 +70,7 @@ if errorlevel 1 (
     echo         Install Docker Desktop first: https://www.docker.com/products/docker-desktop
     echo         Everything else in this folder is portable - only Docker itself
     echo         needs to be installed on each host machine.
-    pause
+    if not defined JARVIS_HEADLESS pause
     exit /b 1
 )
 
@@ -75,7 +79,7 @@ if errorlevel 1 (
     echo.
     echo %BRIGHT_YELLOW%[WARN]%RESET% Docker is installed but the daemon is not responding.
     echo        Please start Docker Desktop and wait for it to finish loading, then re-run this script.
-    pause
+    if not defined JARVIS_HEADLESS pause
     exit /b 1
 )
 
@@ -98,11 +102,20 @@ REM Bring the container up (idempotent - safe to run every time)
 REM ---------------------------------------------------------------------------
 echo.
 echo %CYAN%Starting portable Ollama (%GPU_MODE%) ...%RESET%
+if exist "%~dp0..\docker-images\ensure-images.bat" (
+    call "%~dp0..\docker-images\ensure-images.bat" ollama/ollama:latest
+    if errorlevel 1 (
+        echo A required Docker image could not be loaded or downloaded. See messages above.
+        if not defined JARVIS_HEADLESS pause
+        exit /b 1
+    )
+)
 docker compose %COMPOSE_FILES% up -d
 if errorlevel 1 (
     echo %BRIGHT_RED%[ERROR]%RESET% docker compose failed to start the container. See output above.
+    echo If M: was unmounted and re-mounted while Docker was running, restart Docker Desktop to refresh its drive mount.
     call :log "docker compose up failed"
-    pause
+    if not defined JARVIS_HEADLESS pause
     exit /b 1
 )
 
@@ -113,32 +126,36 @@ echo %CYAN%Waiting for Ollama to become ready on port %OLLAMA_PORT% ...%RESET%
 set "READY=0"
 for /l %%i in (1,1,30) do (
     if "!READY!"=="0" (
-        curl -s -o nul -w "%%{http_code}" http://localhost:%OLLAMA_PORT%/ 2>nul | findstr /R "200" >nul
+        curl -s -o nul -w "%%{http_code}" http://localhost:%OLLAMA_PORT%/api/tags 2>nul | findstr /R "200" >nul
         if not errorlevel 1 set "READY=1"
-        if "!READY!"=="0" timeout /t 1 /nobreak >nul
+        if "!READY!"=="0" powershell -NoProfile -Command "Start-Sleep -Seconds 1"
     )
 )
 if "!READY!"=="1" (
     echo %BRIGHT_GREEN%[OK]%RESET% Ollama is up at http://localhost:%OLLAMA_PORT%
     call :log "Ollama ready on port %OLLAMA_PORT%"
 ) else (
-    echo %BRIGHT_YELLOW%[WARN]%RESET% Ollama did not respond within 30s. Check logs via option [6] below.
+    echo %BRIGHT_YELLOW%[WARN]%RESET% Ollama could not read its model list. If M: was remounted, restart Docker Desktop and try again.
     call :log "Ollama did not respond within 30s"
 )
 
 REM ---------------------------------------------------------------------------
-REM Auto-pull default model on first run if the models folder is empty
+REM Auto-install any model listed in documents\current_models.md but not yet
+REM present (first run seeds the file from DEFAULT_MODEL if it doesn't exist).
 REM ---------------------------------------------------------------------------
-if defined DEFAULT_MODEL (
-    dir /a-d /b "%PORTABLE_ROOT%\models\models\blobs" >nul 2>&1
-    if errorlevel 1 (
-        echo.
-        echo %CYAN%No models found yet. Pulling default model "%DEFAULT_MODEL%" ...%RESET%
-        docker exec %OLLAMA_CONTAINER_NAME% ollama pull %DEFAULT_MODEL%
-        call :log "Auto-pulled default model %DEFAULT_MODEL%"
-    )
+if "!READY!"=="0" (
+    if defined JARVIS_HEADLESS exit /b 1
+    goto :show_menu
 )
+powershell -NoProfile -File "%MODELS_SCRIPT%" -Action init -ModelsFile "%MODELS_FILE%" -DefaultModel "%DEFAULT_MODEL%"
+echo.
+echo %CYAN%Checking documents\current_models.md for missing models ...%RESET%
+powershell -NoProfile -File "%MODELS_SCRIPT%" -Action sync -Container %OLLAMA_CONTAINER_NAME% -ModelsFile "%MODELS_FILE%" -LogFile "%LOG_FILE%"
 
+if defined JARVIS_HEADLESS (
+    if "!READY!"=="1" exit /b 0
+    exit /b 1
+)
 goto :show_menu
 
 REM ---------------------------------------------------------------------------
@@ -183,15 +200,18 @@ echo.
 set /p "MODEL_NAME=Model to pull (e.g. llama3.2, qwen2.5, mistral): "
 if not "%MODEL_NAME%"=="" (
     docker exec %OLLAMA_CONTAINER_NAME% ollama pull %MODEL_NAME%
-    call :log "Pulled model %MODEL_NAME%"
+    if not errorlevel 1 (
+        call :log "Pulled model %MODEL_NAME%"
+        powershell -NoProfile -File "%MODELS_SCRIPT%" -Action add -Model "%MODEL_NAME%" -ModelsFile "%MODELS_FILE%"
+    )
 )
-pause
+if not defined JARVIS_HEADLESS pause
 goto :show_menu
 
 :menu_list
 echo.
 docker exec %OLLAMA_CONTAINER_NAME% ollama list
-pause
+if not defined JARVIS_HEADLESS pause
 goto :show_menu
 
 :menu_chat
@@ -207,16 +227,19 @@ echo.
 set /p "MODEL_NAME=Model to remove: "
 if not "%MODEL_NAME%"=="" (
     docker exec %OLLAMA_CONTAINER_NAME% ollama rm %MODEL_NAME%
-    call :log "Removed model %MODEL_NAME%"
+    if not errorlevel 1 (
+        call :log "Removed model %MODEL_NAME%"
+        powershell -NoProfile -File "%MODELS_SCRIPT%" -Action remove -Model "%MODEL_NAME%" -ModelsFile "%MODELS_FILE%"
+    )
 )
-pause
+if not defined JARVIS_HEADLESS pause
 goto :show_menu
 
 :menu_restart
 echo.
 docker compose %COMPOSE_FILES% restart
 call :log "Container restarted"
-pause
+if not defined JARVIS_HEADLESS pause
 goto :show_menu
 
 :menu_logs
@@ -229,14 +252,14 @@ echo.
 REM Raw docker output can contain ANSI cursor/progress-bar escape codes that
 REM crash cmd.exe's console when printed directly - strip them before display.
 powershell -NoProfile -Command "$esc=[char]27; (Get-Content -Path '%PORTABLE_ROOT%\logs\ollama.log' -Tail 50) -replace ($esc+'\[[0-9;]*[a-zA-Z]'),''"
-pause
+if not defined JARVIS_HEADLESS pause
 goto :show_menu
 
 :menu_stop
 echo.
 docker compose %COMPOSE_FILES% down
 call :log "Container stopped"
-pause
+if not defined JARVIS_HEADLESS pause
 goto :show_menu
 
 :menu_exit

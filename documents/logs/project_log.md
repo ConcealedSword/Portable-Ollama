@@ -24,3 +24,40 @@ Timestamps in SGT (Singapore Time, UTC+8).
 - 2026-08-09 14:17:08 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
 - 2026-08-09 14:20:19 SGT - Ollama ready on port 11500
 - 2026-08-09 14:33:21 SGT - Container stopped (via stop.bat)
+- 2026-08-18 20:59:14 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-08-18 20:59:18 SGT - Ollama ready on port 11500
+- 2026-08-18 21:00:12 SGT - Auto-pulled default model llama3.2
+- 2026-08-18 21:02:39 SGT - Pulled model qwen2.5
+- 2026-08-18 21:07:23 SGT - Pulled model mistral:7b
+- 2026-08-18 21:25:21 SGT - Pulled model codestral:22b
+- 2026-08-18 21:36:21 SGT - Pulled model nomic-embed-text:v1.5
+- 2026-08-18 23:16:29 SGT - Container stopped
+- 2026-08-21 13:48 SGT - Added `documents/current_models.md` as the tracked source of truth for which Ollama models should be installed, seeded with the 5 already-pulled models (llama3.2, qwen2.5, mistral:7b, codestral:22b, nomic-embed-text:v1.5). Both launchers now sync against this file on startup (auto-pulling anything missing) and update it automatically when a model is pulled/removed via the menu. Added `scripts/manage_models.ps1` as the Windows-side helper for this (launch.sh implements the same logic natively in bash). `DEFAULT_MODEL` in `.env` now only seeds the file on its very first creation instead of gating on an empty `models/` folder. Updated README and version_report.md accordingly.
+- 2026-08-21 21:58:03 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-08-21 21:58:07 SGT - Ollama ready on port 11500
+- 2026-08-21 21:59:18 SGT - Container stopped
+- 2026-08-22 12:50:15 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-08-22 12:50:20 SGT - Ollama ready on port 11500
+- 2026-08-22 16:05 SGT - Pulled model bge-m3 (via direct `POST /api/pull` call, not the launcher menu) for the RAG System project's embedding pipeline (Milestone 2). Updated `documents/current_models.md` by hand to keep it in sync with what the launcher's menu would have recorded.
+- 2026-08-23 00:05:47 SGT - Container stopped
+- 2026-08-26 12:18:48 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-08-26 12:22:58 SGT - Ollama ready on port 11500
+- 2026-09-30 16:35:38 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-09-30 16:35:44 SGT - Ollama ready on port 11500
+- 2026-09-30 17:16:06 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-09-30 17:16:07 SGT - Ollama ready on port 11500
+- 2026-12-06 21:04:52 SGT - Container stopped (via stop.bat)
+- 2026-12-06 21:05:10 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-12-06 21:05:16 SGT - Ollama ready on port 11500
+- 2026-12-06 22:26:33 SGT - Container stopped (via stop.bat)
+- 2026-12-07 09:31:48 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-12-07 09:31:53 SGT - Ollama ready on port 11500
+- 2026-12-08 09:16:11 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-12-08 09:16:16 SGT - Ollama ready on port 11500
+- 2026-12-08 15:12:40 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-12-08 15:12:43 SGT - Ollama ready on port 11500
+- 2026-12-16 14:18:11 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-12-16 14:18:16 SGT - Ollama ready on port 11500
+- 2026-12-16 14:18:50 SGT - Container stopped (via stop.bat)
+- 2026-12-16 14:18:59 SGT - Launcher started (GPU_MODE=NVIDIA GPU)
+- 2026-12-16 14:19:04 SGT - Ollama ready on port 11500
